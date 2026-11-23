@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python \"d:/.BS/Code/毕设代码汇总/旋节线单胞可视化/生成单胞/Spinodal_Professional_Studio.py\")",
+      "Bash(\"/d/Anaconda3/envs/py311/python.exe\" \"d:/.BS/Code/毕设代码汇总/旋节线单胞可视化/生成单胞/Spinodal_Professional_Studio.py\")"
+    ]
+  }
+}

@@ -1,0 +1,5 @@
+模式=试产  R=3  cell 3/3 待算（0 个已有分块跳过）  单元 9  WORKERS=4
+分块目录: D:\Academic_Workspace\01-Projects\03-竞赛与大创\轻质高刚度-翟怡静\01-旋节线单胞可视化\08-代理模型数据库\冒烟测试\试产分块
+[1/9] DB1200_rho-0.5_t1-90_t2-90_t3-90 r=00 C11=失败: Unable to allocate 290. MiB for an array with shape (76047552,) and data type int32 孤岛=- (13 s)
+[2/9] DB1200_rho-0.5_t1-90_t2-90_t3-90 r=01 C11=0.213498 孤岛=0 (94 s)
+[3/9] DB1200_rho-0.5_t1-90_t2-90_t3-90 r=02 C11=失败: Unable to allocate 289. MiB for an array with shape (75802752,) and data type int32 孤岛=- (13 s)
