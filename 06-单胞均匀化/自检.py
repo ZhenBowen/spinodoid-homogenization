@@ -125,15 +125,25 @@ def test_connectivity_handling():
     check("微小孤岛自动剔除", result["removed_island_voxels"] == 1,
           f"(剔除 {result['removed_island_voxels']} 个体素)")
 
-    # 大块分裂：z 向隔一整层空隙的两块固体应报错而非静默修改
+    # 2026-11-23 语义更新（第一轮修复·任务一）：周期感知连通后，
+    # z 向隔一层的两块板经周期边界真实相连，是合法结构，不再报错。
     chi = np.zeros((6, 6, 6), dtype=bool)
     chi[:, :, :3] = True
-    chi[:, :, 4:] = True  # 与前块隔 z=3 空隙层，互不相连
+    chi[:, :, 4:] = True
+    result = hlib.homogenize_voxels(chi, E_solid=E_SOLID, nu_solid=NU_SOLID)
+    check("跨周期面相连的两板合法（不再误报）",
+          result["connectivity"]["n_components_periodic"] == 1,
+          f"(周期分量 {result['connectivity']['n_components_periodic']})")
+
+    # 真正不连通：内部两块孤岛（不接触任何边界面）仍应报错
+    chi = np.zeros((8, 8, 8), dtype=bool)
+    chi[1:3, 1:3, 1:3] = True
+    chi[5:7, 5:7, 5:7] = True
     try:
         hlib.homogenize_voxels(chi, E_solid=E_SOLID, nu_solid=NU_SOLID)
-        check("大块分裂报错", False, "(未抛出异常)")
+        check("真不连通团块报错", False, "(未抛出异常)")
     except RuntimeError as exc:
-        check("大块分裂报错", "团块" in str(exc))
+        check("真不连通团块报错", "团块" in str(exc))
 
 
 def test_quota_sampling():

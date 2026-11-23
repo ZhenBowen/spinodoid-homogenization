@@ -99,30 +99,63 @@ def _polarization(sig, eps, lam0, mu0):
 class _GreenOperator:
     """rfft 半谱网格上的 Γ 算子：给定 τ̂ 返回应变修正谱 ε̃̂（Voigt 分量）。
 
+    kind="spectral"（默认，标准 Moulinec-Suquet 选择）：连续谱 Green 算子
+      在离散频率上取样（k_i = 2πξ_i，单位立方）。偶数网格的 Nyquist 面
+      整面置零——rfft 半谱在 k=±N/2 处无法保持实场所需的面内 Hermitian
+      对称（奇性因子 i·ξ 在 ±N/2 别名叠加不自洽），置零后求解在
+      "无 Nyquist 子空间"上自洽（第一轮修复·任务二核查结论：这是自洽
+      的谱离散约定而非代码错误；但残差度量须同步屏蔽该面，否则含不可
+      消除的底噪；代价是最高频面信息不参与求解，偏软）。
+    kind="sine"（第一轮修复·任务二对照实现）：与中心差分离散导数一致
+      的 Green 算子，波数 k̃_i = N_i·sin(2πξ_i/N_i)。差分散度与差分梯度
+      互为离散伴随（周期离散内积下 Dᵀ=−D）；Nyquist 模式 k̃=0 自动失效
+      （中心差分在最高频恒为零），无需屏蔽，残差度量即完整离散模型
+      的平衡。
+
     ξ=0 模式全部置零（均值漂移为零，宏观应变由每步重注入 E 保持）。
     """
 
-    def __init__(self, shape, lam0, mu0):
+    def __init__(self, shape, lam0, mu0, kind="spectral"):
+        self.kind = kind
         n0, n1, n2 = shape
-        fx = np.fft.fftfreq(n0) * n0
-        fy = np.fft.fftfreq(n1) * n1
-        fz = np.fft.rfftfreq(n2) * n2          # 最后一轴用 rfft 半谱
+        fx_raw = np.fft.fftfreq(n0) * n0
+        fy_raw = np.fft.fftfreq(n1) * n1
+        fz_raw = np.fft.rfftfreq(n2) * n2      # 最后一轴用 rfft 半谱
+        if kind == "sine":
+            fx = n0 * np.sin(2.0 * np.pi * fx_raw / n0)
+            fy = n1 * np.sin(2.0 * np.pi * fy_raw / n1)
+            fz = n2 * np.sin(2.0 * np.pi * fz_raw / n2)
+            # Nyquist（偶数网格）：中心差分波数恰为零，显式归零防浮点残留
+            if n0 % 2 == 0:
+                fx[np.abs(fx_raw) == n0 / 2] = 0.0
+            if n1 % 2 == 0:
+                fy[np.abs(fy_raw) == n1 / 2] = 0.0
+            if n2 % 2 == 0:
+                fz[np.abs(fz_raw) == n2 / 2] = 0.0
+        elif kind == "spectral":
+            fx, fy, fz = fx_raw, fy_raw, fz_raw
+        else:
+            raise ValueError(f"未知 Green 算子类型: {kind}")
         self.kx, self.ky, self.kz = np.meshgrid(fx, fy, fz, indexing="ij")
         q2 = self.kx**2 + self.ky**2 + self.kz**2
-        # Nyquist 频率面（|k|=N/2，偶数网格才有）必须整面丢弃：
-        # rfft 半谱在该面无法保持实场所需的面内 Hermitian 对称，
-        # 点乘复系数后 irfftn 会静默丢弃不一致部分 → 算子不自洽，
-        # 所有求解器在同水平残差底噪上停滞、CH 系统性偏差（2026-11-20
-        # DB1403 实测：Anderson/CG/GMRES 全部卡在 1e-3~6e-3，C 软分量
-        # 偏 35%；参考仓库用 N=31 奇数网格规避了此问题；50% 层状方波
-        # 只有奇次谐波、不触 Nyquist，故解析自验证未暴露）。
-        keep = ((np.abs(self.kx) < n0 // 2) if n0 % 2 == 0
-                else np.ones_like(self.kx, dtype=bool))
-        keep &= ((np.abs(self.ky) < n1 // 2) if n1 % 2 == 0
-                 else np.ones_like(self.ky, dtype=bool))
-        keep &= ((self.kz < n2 // 2) if n2 % 2 == 0
-                 else np.ones_like(self.kz, dtype=bool))
-        self.keep = keep & (q2 > 0)
+        if kind == "sine":
+            keep = q2 > 0.0                    # Nyquist 已由 k̃=0 自然失效
+        else:
+            # Nyquist 频率面（|k|=N/2，偶数网格才有）必须整面丢弃：
+            # rfft 半谱在该面无法保持实场所需的面内 Hermitian 对称，
+            # 点乘复系数后 irfftn 会静默丢弃不一致部分 → 算子不自洽，
+            # 所有求解器在同水平残差底噪上停滞、CH 系统性偏差（2026-11-20
+            # DB1403 实测：Anderson/CG/GMRES 全部卡在 1e-3~6e-3，C 软分量
+            # 偏 35%；参考仓库用 N=31 奇数网格规避了此问题；50% 层状方波
+            # 只有奇次谐波、不触 Nyquist，故解析自验证未暴露）。
+            keep = ((np.abs(self.kx) < n0 // 2) if n0 % 2 == 0
+                    else np.ones_like(self.kx, dtype=bool))
+            keep &= ((np.abs(self.ky) < n1 // 2) if n1 % 2 == 0
+                     else np.ones_like(self.ky, dtype=bool))
+            keep &= ((self.kz < n2 // 2) if n2 % 2 == 0
+                     else np.ones_like(self.kz, dtype=bool))
+            keep = keep & (q2 > 0)
+        self.keep = keep
         with np.errstate(divide="ignore", invalid="ignore"):
             self.s1 = np.where(self.keep, 1.0 / (mu0 * q2), 0.0)
             c2 = (lam0 + mu0) / (mu0 * (lam0 + 2.0 * mu0))
@@ -175,13 +208,13 @@ def _equilibrium_residuals(sig_hat, green):
 # ==========================================
 
 def _prepare(chi, E_solid=1.0, nu_solid=0.3, E_void=0.0, nu_void=0.3,
-             remove_islands=True, reference="mean"):
+             remove_islands=True, reference="mean", operator="spectral"):
     """公共装配：体素场 -> 相场、参考介质、Green 算子与修正算子闭包。"""
     chi = np.asarray(chi, dtype=bool)
     if remove_islands:
-        chi, removed = largest_solid_component(chi)
+        chi, removed, conn = largest_solid_component(chi, return_info=True)
     else:
-        removed = 0
+        removed, conn = 0, None
     shape = chi.shape
     lam_s, mu_s = lame_parameters(E_solid, nu_solid)
     lam_v, mu_v = lame_parameters(E_void, nu_void)
@@ -193,7 +226,7 @@ def _prepare(chi, E_solid=1.0, nu_solid=0.3, E_void=0.0, nu_void=0.3,
         lam0, mu0 = float(lam_v), float(mu_v)
     else:
         raise ValueError(f"未知 reference: {reference}")
-    green = _GreenOperator(shape, lam0, mu0)
+    green = _GreenOperator(shape, lam0, mu0, kind=operator)
 
     def green_correction(src):
         """物理空间应变修正 ε̃ = Γ̃*((C(x)-C⁰):src)，src (n,6,N,N,N)。"""
@@ -206,6 +239,8 @@ def _prepare(chi, E_solid=1.0, nu_solid=0.3, E_void=0.0, nu_void=0.3,
         "shape": shape, "lam": lam, "mu": mu, "lam0": lam0, "mu0": mu0,
         "green": green, "green_correction": green_correction,
         "removed": int(removed), "density": float(chi.mean()),
+        "reference_kind": reference, "operator_kind": operator,
+        "connectivity": conn,
     }
 
 
@@ -252,19 +287,24 @@ def _solve_case_gmres(prep, case, rtol, restart, max_restarts, verbose):
 def fft_homogenize_case(chi, case, E_solid=1.0, nu_solid=0.3, E_void=1e-5,
                         nu_void=0.3, rtol=1e-7, restart=50,
                         max_restarts=120, remove_islands=True,
-                        reference="mean", verbose=False):
+                        reference="mean", operator="spectral", verbose=False):
     """单工况独立入口（driver 的 spawn 进程池并行用）。
+
+    operator："spectral"（标准 M-S 连续谱算子，偶数网格丢 Nyquist 面）
+    或 "sine"（中心差分一致算子，无 Nyquist 问题，第一轮修复·任务二）。
 
     返回 dict：case、column（CH 的第 case 列 = <sigma>_V）、matvecs、
     info（0=GMRES 达 rtol）、eq_res（平衡残差）、E_void、density、
-    removed_island_voxels。
+    removed_island_voxels、connectivity。
     """
     prep = _prepare(chi, E_solid, nu_solid, E_void, nu_void,
-                    remove_islands, reference)
+                    remove_islands, reference, operator)
     result = _solve_case_gmres(prep, case, rtol, restart, max_restarts,
                                verbose)
     result.update({"E_void": E_void, "density": prep["density"],
-                   "removed_island_voxels": prep["removed"]})
+                   "removed_island_voxels": prep["removed"],
+                   "connectivity": prep["connectivity"],
+                   "operator": prep["operator_kind"]})
     return result
 
 
@@ -272,28 +312,35 @@ def fft_homogenize(chi, E_solid=1.0, nu_solid=0.3, E_void=0.0, nu_void=0.3,
                    tol=1e-8, max_iter=30000, anderson_depth=8,
                    restart_every=500, remove_islands=True, solver="anderson",
                    reference="mean", rtol=1e-7, gmres_restart=50,
-                   gmres_max_restarts=120, verbose=False):
+                   gmres_max_restarts=120, operator="spectral",
+                   verbose=False):
     """体素场 chi (n,n,n) -> 等效弹性矩阵 CH（Voigt 序同 hlib）。
 
-    solver 三路径（同一 Green 算子、同一平衡残差定义）：
+    solver 路径（同一 Green 算子、同一平衡残差定义）：
       "anderson"：M-S 基本格式 + 逐工况 Anderson 阻尼外推（默认）。
         中等对比度快而稳（层状解析例 1 次迭代）；无限对比度渐近停滞。
-      "cg"：欧氏 CG，仅当 reference="void"（ΔC 半正定）数学合法但
-        尺度病态、迭代极多，保留作参考，不推荐生产使用。
-      "gmres"：重启 GMRES（scipy），谱无要求，多孔/高对比度推荐；
-        大规模单胞建议用 fft_homogenize_case 做进程级并行。
+      "gmres"：重启 GMRES（scipy），谱无要求，多孔/高对比度推荐路线
+        （第一轮修复·任务三：欧氏 CG 已被数值证明非自伴，GMRES 为
+        默认可靠求解路线）；大规模单胞建议用 fft_homogenize_case
+        做进程级并行。
+      "cg"：加权共轭梯度（Michel-Moulinec-Suquet 合法路线），要求
+        reference="void"（ΔC 半正定），内积 <a,b>_W = Σ a:(ΔC:b)。
+      "cg_euclid"：旧欧氏 CG，**实验性/仅对照**——数值验证表明 A 在
+        欧氏内积下一般非自伴（Γ̃ 与逐点乘子 ΔC 不对易），会在数百迭代
+        后撞负曲率中止（见 测试_FFT算子.py），不得用于生产。
 
     reference："mean"（两相体积平均，同参考仓库）或 "void"（空相刚度）。
+    operator："spectral"（默认）或 "sine"（中心差分一致算子，对照）。
 
-    remove_islands=True（默认）与 FEM 路径完全一致地剔除孤岛；
-    仅解析闭式自验证用 False（层状闭式解不要求固体连通）。
+    remove_islands=True（默认）与 FEM 路径完全一致地剔除孤岛（周期
+    感知版）；仅解析闭式自验证用 False。
 
     返回 dict：CH、converged、iterations、residuals（各工况最终平衡
     残差）、removed_island_voxels、density、reference (lam0,mu0)、
-    E_void、n_iter_run。
+    E_void、n_iter_run、operator、connectivity。
     """
     prep = _prepare(chi, E_solid, nu_solid, E_void, nu_void,
-                    remove_islands, reference)
+                    remove_islands, reference, operator)
     shape = prep["shape"]
     lam, mu = prep["lam"], prep["mu"]
 
@@ -311,6 +358,11 @@ def fft_homogenize(chi, E_solid=1.0, nu_solid=0.3, E_void=0.0, nu_void=0.3,
             CH[:, k] = sig_final[k].reshape(6, -1).mean(axis=1)
         converged = bool(converged and errs.max() < 10.0 * tol)
     elif solver == "cg":
+        if prep["reference_kind"] != "void":
+            raise ValueError(
+                "solver='cg'（加权 CG）要求 reference='void'：ΔC=C−C⁰ 须"
+                "半正定，Michel-Moulinec-Suquet 的 CG 合法性依赖该条件；"
+                "reference='mean' 时请用 solver='gmres'。")
         eps, iterations, converged = _cg_solve(
             prep, E_voigt, tol, max_iter, verbose)
         sig_final, errs = _residuals_of(prep, eps)
@@ -334,6 +386,13 @@ def fft_homogenize(chi, E_solid=1.0, nu_solid=0.3, E_void=0.0, nu_void=0.3,
                       f"info={result['info']} eq_res={result['eq_res']:.1e}",
                       flush=True)
         converged = bool(converged and max(errs) < 1e-5)
+    elif solver == "cg_euclid":
+        import warnings
+        warnings.warn("solver='cg_euclid' 为实验性对照路线：A 在欧氏内积下"
+                      "一般非自伴，不得用于生产（见 测试_FFT算子.py）。",
+                      RuntimeWarning)
+        eps, iterations, converged = _cg_solve_euclid(
+            prep, E_voigt, tol, max_iter, verbose)
     else:
         raise ValueError(f"未知 solver: {solver}")
 
@@ -348,11 +407,80 @@ def fft_homogenize(chi, E_solid=1.0, nu_solid=0.3, E_void=0.0, nu_void=0.3,
         "reference": (prep["lam0"], prep["mu0"]),
         "E_void": E_void,
         "n_iter_run": int(max(iterations)),
+        "operator": prep["operator_kind"],
+        "connectivity": prep["connectivity"],
     }
 
 
 def _cg_solve(prep, E_voigt, tol, max_iter, verbose):
-    """逐工况欧氏 CG（详见 fft_homogenize 的 solver 说明）。"""
+    """逐工况加权共轭梯度（Michel-Moulinec-Suquet 合法路线，任务三）。
+
+    算子 A = I − Γ̃ΔC（= I + Γ_lit·ΔC）。在 ΔC 加权内积
+        <a, b>_W = Σ_voxels a:(ΔC(x):b)，  W = ΔC = C(x) − C⁰
+    下，B = Γ_lit·ΔC 自伴（Γ_lit 自伴 + ΔC 主对称 + 加权定义自洽），
+    且当 ΔC 半正定（reference="void"，C⁰=空相刚度）时经典结果给出
+    eigen(B) ⊆ [0, 2)，故 eigen(A) ⊆ [1, 3)，A 在 <·,·>_W 下自伴正定，
+    标准 CG 三递推合法。W(a) = C(x):a − C⁰:a 用现有极化机制计算。
+    欧氏内积版本见 _cg_solve_euclid（实验性，数值上非自伴）。
+    """
+    ncase = E_voigt.shape[0]
+    eps = np.empty_like(E_voigt)
+    iterations = [0] * ncase
+    converged = True
+
+    def apply_A(v):
+        return v - prep["green_correction"](v[None])[0]
+
+    def w_apply(v):
+        sig = _stress(v, prep["lam"], prep["mu"])
+        return _polarization(sig, v, prep["lam0"], prep["mu0"])
+
+    def ip_w(a, b):
+        return float(np.sum(w_apply(a) * b))
+
+    for k in range(ncase):
+        e_k = E_voigt[k]
+        x = e_k.copy()
+        r = e_k - apply_A(x)
+        p = r.copy()
+        rr = ip_w(r, r)
+        e_norm = ip_w(e_k, e_k)
+        ok = False
+        if rr <= tol * tol * e_norm:     # 初值即解（如均匀固体 τ≡0）
+            eps[k] = x
+            iterations[k] = 0
+            continue
+        for it in range(1, max_iter + 1):
+            ap = apply_A(p)
+            pap = ip_w(p, ap)
+            if pap <= 0.0:               # 理论不应发生（A 加权正定）
+                converged = False
+                break
+            alpha = rr / pap
+            x += alpha * p
+            r -= alpha * ap
+            rr_new = ip_w(r, r)
+            if rr_new <= tol * tol * e_norm:
+                ok = True
+                break
+            p = r + (rr_new / rr) * p
+            rr = rr_new
+            if verbose and it % 50 == 0:
+                print(f"    case {k} iter {it:6d}  "
+                      f"|r|_W={np.sqrt(rr_new):.3e}", flush=True)
+        iterations[k] = it
+        converged = converged and ok
+        eps[k] = x
+        if verbose:
+            print(f"    case {k}: {it} iters, |r|_W={np.sqrt(rr_new):.2e}, "
+                  f"ok={ok}", flush=True)
+    return eps, iterations, converged
+
+
+def _cg_solve_euclid(prep, E_voigt, tol, max_iter, verbose):
+    """逐工况欧氏 CG。**实验性对照**：A 在欧氏内积下一般非自伴
+    （Γ̃ 与逐点乘子 ΔC 不对易，见 测试_FFT算子.py 的数值证据），
+    会在数百迭代后撞 p·Ap≤0 中止；仅用于对照实验，禁止生产使用。"""
     ncase = E_voigt.shape[0]
     eps = np.empty_like(E_voigt)
     iterations = [0] * ncase

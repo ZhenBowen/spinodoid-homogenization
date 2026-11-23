@@ -166,28 +166,120 @@ def element_corner_positions(nx, ny, nz, lx, ly, lz, subset=None):
     return corners
 
 
-def largest_solid_component(chi, max_removed_fraction=0.01):
-    """返回最大连通固体分量；微小孤岛（合计 <1% 固体体素）直接剔除。
+def _periodic_component_labels(chi):
+    """周期 6-连通分量标记（任务一核心实现）。
 
-    粗网格阈值化偶尔产生几十个体素的孤立团块，它们在消元法中不承载，
-    剔除对密度与 CH 的影响可忽略；若孤岛占比超过 1% 则视为结构本身破碎，
-    明确报错而不是静默修改输入。
+    数学依据：6-连通（面共享）意义下，任何穿越周期边界的连通路径都必
+    经过某一对相对面上的共位固体素对（x: (0,j,k)~(nx-1,j,k)，y、z 同
+    理）。因此先做普通 6-连通标记，再对三对相对面上共位固体素的标签做
+    并查集合并，即得环面（商空间）上的连通分量。面接触以外的边/角接触
+    在 6-连通下不合并——材料连续性的物理定义就是面共享。
     """
-    labels, n_components = ndimage.label(chi)
-    if n_components == 1:
-        return chi, 0
-    sizes = np.bincount(labels.ravel())
-    sizes[0] = 0
-    largest = int(sizes.argmax())
-    n_solid = int(chi.sum())
-    removed = n_solid - int(sizes[largest])
-    if removed > max_removed_fraction * n_solid:
-        raise RuntimeError(
-            f"固体体素含 {n_components} 个互不连通的团块，剔除孤岛将移除 "
-            f"{removed}/{n_solid}（>{max_removed_fraction:.0%}）个体素，"
-            "结构疑似破碎，请检查 rho/锥角或提高网格分辨率。"
-        )
-    return labels == largest, removed
+    labels, n = ndimage.label(chi)            # 普通 6-连通（默认结构）
+    if n <= 1:
+        return labels, int(n)
+    parent = list(range(n + 1))
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def union(a, b):
+        ra, rb = find(int(a)), find(int(b))
+        if ra != rb:
+            parent[ra] = rb
+
+    if chi.shape[0] > 1:
+        mask = chi[0] & chi[-1]
+        for a, b in zip(labels[0][mask], labels[-1][mask]):
+            union(a, b)
+    if chi.shape[1] > 1:
+        mask = chi[:, 0] & chi[:, -1]
+        for a, b in zip(labels[:, 0][mask], labels[:, -1][mask]):
+            union(a, b)
+    if chi.shape[2] > 1:
+        mask = chi[:, :, 0] & chi[:, :, -1]
+        for a, b in zip(labels[:, :, 0][mask], labels[:, :, -1][mask]):
+            union(a, b)
+
+    lookup = np.zeros(n + 1, dtype=np.int64)
+    roots = {}
+    for lab in range(1, n + 1):
+        root = find(lab)
+        if root not in roots:
+            roots[root] = len(roots) + 1
+        lookup[lab] = roots[root]
+    return lookup[labels], len(roots)
+
+
+def largest_solid_component(chi, max_removed_fraction=0.01, periodic=True,
+                            mode="largest", return_info=False):
+    """固体连通性预处理（v3：周期感知、策略可配置、全程可追踪）。
+
+    2026-11-23 修改（第一轮修复·任务一）：
+      - 旧行为的 ndimage.label 是普通 6-连通，不感知周期边界：横穿边界
+        的层/柱会被误判成多个分量，甚至触发"结构破碎"误报。
+      - 新默认 periodic=True：普通 6-连通标记 + 三对相对面共实体素的
+        标签合并（周期 6-连通）。periodic=False 可复现旧行为。
+      - mode（孤岛策略，显式化）：
+          "largest"  保留最大分量；孤岛体素占比 > max_removed_fraction
+                     时报错（旧默认行为，但现在带周期信息）；
+          "none"     不剔除，原样返回（多分量时 FEM 刚度矩阵会因各浮动
+                     分量的刚体模态而奇异，调用方自负）；
+          "error"    存在多于一个分量即报错。
+      - return_info=True 时返回 (chi, removed, info)，info 含
+        rho_before / rho_after / n_components_nonperiodic /
+        n_components_periodic / removed_voxels / removed_fraction /
+        connectivity_status。
+    默认返回 (chi, removed)，与旧调用方完全兼容。
+    """
+    chi = np.asarray(chi, dtype=bool)
+    labels_np, n_np = ndimage.label(chi)                 # 普通 6-连通
+    if periodic:
+        labels, n_comp = _periodic_component_labels(chi)
+    else:
+        labels, n_comp = labels_np, int(n_np)
+
+    info = {
+        "rho_before": float(chi.mean()),
+        "rho_after": float(chi.mean()),
+        "n_components_nonperiodic": int(n_np),
+        "n_components_periodic": int(n_comp),
+        "removed_voxels": 0,
+        "removed_fraction": 0.0,
+        "connectivity_status": "single" if n_comp == 1 else "multi",
+    }
+    removed = 0
+    if n_comp > 1:
+        if mode == "error":
+            raise RuntimeError(
+                f"固体含 {n_comp} 个周期{'（periodic=True）' if periodic else ''}"
+                f"连通分量（普通 6-连通为 {int(n_np)} 个），mode='error' 拒绝处理。")
+        if mode == "none":
+            if return_info:
+                return chi, 0, info
+            return chi, 0
+        sizes = np.bincount(labels.ravel())
+        sizes[0] = 0
+        largest = int(sizes.argmax())
+        n_solid = int(chi.sum())
+        removed = n_solid - int(sizes[largest])
+        if removed > max_removed_fraction * n_solid:
+            raise RuntimeError(
+                f"固体体素含 {n_comp} 个互不连通的团块（周期连通 "
+                f"{n_comp}，普通 6-连通 {int(n_np)}），剔除孤岛将移除 "
+                f"{removed}/{n_solid}（>{max_removed_fraction:.0%}）个体素，"
+                "结构疑似破碎，请检查 rho/锥角或提高网格分辨率；"
+                "如确认需保留多分量，可用 mode='none'。")
+        chi = labels == largest
+        info.update(rho_after=float(chi.mean()), removed_voxels=int(removed),
+                    removed_fraction=removed / max(n_solid, 1),
+                    connectivity_status=f"largest_kept_of_{n_comp}")
+    if return_info:
+        return chi, removed, info
+    return chi, removed
 
 
 # ==========================================
@@ -289,6 +381,14 @@ def solve_load_cases(K, F, rtol=SOLVER_RTOL, maxiter=SOLVER_MAXITER):
     预条件子优先 AMG（pyamg），缺失时回退节点块 Jacobi；两者都对称正定，
     与 CG 兼容。（Matlab 原码用 ichol 的 L·L'；scipy 的 spilu 是非对称
     不完全 LU，直接喂给 CG 会破坏收敛性，故不采用。）
+
+    2026-11-23 修改（第一轮修复·任务四）：旧版只检查 scipy cg 的返回
+    标志 info（非零=达到 maxiter），不计算真实残差——AMG 预条件下
+    info=0 但实际残差未达 rtol 的情况会被漏判。现对每工况计算真实
+    相对残差 r = ||K_ff x − F_f|| / ||F_f||（零右端项时退化为绝对残差
+    并以 1e-10 判收敛），返回值从 (X, iterations) 改为 (X, info)，
+    info = {"iterations", "residuals", "converged"}。唯一调用方
+    homogenize_voxels 已同步更新。
     """
     ndof = K.shape[0]
     diag = np.asarray(K.diagonal())
@@ -302,18 +402,32 @@ def solve_load_cases(K, F, rtol=SOLVER_RTOL, maxiter=SOLVER_MAXITER):
     M = _amg_preconditioner(K_ff) or _node_block_jacobi(K_ff)
 
     X = np.zeros((ndof, 6))
-    iterations = []
+    info = {"iterations": [], "residuals": [], "converged": []}
     for case in range(6):
+        b = F_ff[:, case]
+        b_norm = float(np.linalg.norm(b))
         history = []
-        solution, info = spla.cg(
-            K_ff, F_ff[:, case], rtol=rtol, maxiter=maxiter, M=M,
+        solution, cg_info = spla.cg(
+            K_ff, b, rtol=rtol, maxiter=maxiter, M=M,
             callback=lambda _x: history.append(1),
         )
-        if info != 0:
-            raise RuntimeError(f"PCG 第 {case + 1} 工况未收敛（info={info}）。")
+        residual = float(np.linalg.norm(K_ff @ solution - b))
+        if b_norm > 0.0:
+            rel = residual / b_norm
+            converged = (cg_info == 0) and (rel <= rtol)
+        else:                       # 零右端项：解应为零，用绝对残差
+            rel = residual
+            converged = (cg_info == 0) and (rel <= 1e-10)
+        if not converged:
+            raise RuntimeError(
+                f"PCG 第 {case + 1} 工况未收敛：scipy info={cg_info}，"
+                f"真实相对残差 {rel:.3e} > rtol={rtol:.1e}"
+                + ("（零右端项，绝对残差）" if b_norm == 0 else ""))
         X[free, case] = solution
-        iterations.append(len(history))
-    return X, iterations
+        info["iterations"].append(len(history))
+        info["residuals"].append(rel)
+        info["converged"].append(converged)
+    return X, info
 
 
 # ==========================================
@@ -353,17 +467,108 @@ def homogenized_stiffness(edof_map, X, corners, lam, mu,
     return 0.5 * (CH + CH.T)
 
 
+def _gauss_strain_operators(a, b, c):
+    """与 hexahedron() 同一 3×3×3 高斯格式的应变算子 (ngp, 6, 24) 与权重。
+
+    独立于 ke 的实现路径：直接给出每个高斯点的 B 矩阵，供应力平均法
+    （Hill 条件校验）与逐点能量复核使用。节点顺序同 _LOCAL_CORNERS。
+    """
+    corners = np.array([
+        [-a, a, a, -a, -a, a, a, -a],
+        [-b, -b, b, b, -b, -b, b, b],
+        [-c, -c, -c, -c, c, c, c, c],
+    ])
+    gauss = (-np.sqrt(3.0 / 5.0), 0.0, np.sqrt(3.0 / 5.0))
+    weights = (5.0 / 9.0, 8.0 / 9.0, 5.0 / 9.0)
+    signs = np.array([
+        (-1, -1, -1), (1, -1, -1), (1, 1, -1), (-1, 1, -1),
+        (-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1),
+    ])
+    B_list, w_list = [], []
+    for i, x in enumerate(gauss):
+        for j, y in enumerate(gauss):
+            for k, z in enumerate(gauss):
+                reference_grad = np.empty((3, 8))
+                for node, (sx, sy, sz) in enumerate(signs):
+                    reference_grad[0, node] = sx * (1 + sy * y) * (1 + sz * z) / 8.0
+                    reference_grad[1, node] = sy * (1 + sx * x) * (1 + sz * z) / 8.0
+                    reference_grad[2, node] = sz * (1 + sx * x) * (1 + sy * y) / 8.0
+                jac = reference_grad @ corners.T
+                grad = np.linalg.solve(jac, reference_grad)
+                B = np.zeros((6, 24))
+                for node in range(8):
+                    gx, gy, gz = grad[:, node]
+                    B[:, 3 * node:3 * node + 3] = [
+                        [gx, 0.0, 0.0],
+                        [0.0, gy, 0.0],
+                        [0.0, 0.0, gz],
+                        [0.0, gz, gy],
+                        [gz, 0.0, gx],
+                        [gy, gx, 0.0],
+                    ]
+                B_list.append(B)
+                w_list.append(weights[i] * weights[j] * weights[k])
+    return np.array(B_list), np.array(w_list)
+
+
+def stress_average_CH(edof_map, X, corners, lam, mu, volume_fraction,
+                      chunk=32768):
+    """应力平均法等效刚度（Hill 条件独立校验路径，2026-11-23 新增）。
+
+    CH_stress[:, k] = <sigma>_{E_k=1}：对每个单位宏观应变工况，由总位移
+    场（仿射+波动）在高斯点求应变、经 C(x) 得应力、对整个 RVE 体积平均
+    （空相单元不在装配集中应力为零，故需乘 volume_fraction =
+    n_solid/n_total 把固相平均换算到全体积）。周期 BC 下 Hill 条件保证
+    它与能量法 CH 一致，差异仅来自迭代残差——这是与能量法不同的独立
+    同化公式，可校验 CH 组装与求解的正确性。
+    """
+    # 所有单元同尺寸（体素网格），由任一单元角点反推半边长
+    dx = corners[0, 1, 0] - corners[0, 0, 0]
+    dy = corners[0, 3, 1] - corners[0, 0, 1]
+    dz = corners[0, 4, 2] - corners[0, 0, 2]
+    B_gp, w_gp = _gauss_strain_operators(dx / 2.0, dy / 2.0, dz / 2.0)
+    w_sum = float(w_gp.sum())
+    X0 = _homogeneous_element_displacements(corners)      # (ns, 24, 6)
+    D = X0 - X[edof_map]                                  # (ns, 24, 6)
+    CH = np.zeros((6, 6))
+    n = D.shape[0]
+    for start in range(0, n, chunk):
+        stop = min(start + chunk, n)
+        D_c = D[start:stop]                               # (nc, 24, 6)
+        strain = np.einsum("gab,ebc->egac", B_gp, D_c)    # (nc, ngp, 6, 6)
+        tr = strain[:, :, 0, :] + strain[:, :, 1, :] + strain[:, :, 2, :]
+        sig = np.empty_like(strain)
+        for a_ in range(3):
+            sig[:, :, a_, :] = (lam[start:stop, None, None] * tr
+                                + 2.0 * mu[start:stop, None, None]
+                                * strain[:, :, a_, :])
+        for a_ in range(3, 6):
+            sig[:, :, a_, :] = (mu[start:stop, None, None]
+                                * strain[:, :, a_, :])
+        # 高斯加权平均 -> 单元平均应力 (nc, 6, 6cases)，再体积平均
+        elem_sigma = np.einsum("g,egci->eci", w_gp, sig) / w_sum
+        CH[:, :] += np.einsum("eci->ic", elem_sigma) / n
+    CH *= volume_fraction         # 空相应力为零：固相平均 -> 全体积平均
+    return 0.5 * (CH + CH.T)
+
+
 def homogenize_voxels(chi, E_solid=1.0, nu_solid=0.3, side_length=1.0,
-                      rtol=SOLVER_RTOL):
+                      rtol=SOLVER_RTOL, island_mode="largest",
+                      island_periodic=True):
     """主入口：固体体素场 chi (nx,ny,nz) -> 等效弹性矩阵 CH。
 
     side_length 为单胞边长（结果对尺度不敏感，只影响中间量纲）。
-    返回 dict：CH、迭代次数、自由度数、非零元数等诊断信息。
+    island_mode / island_periodic 透传给 largest_solid_component
+    （2026-11-23 第一轮修复·任务一：孤岛策略显式化、周期感知连通）。
+    返回 dict：CH、CH_stress（应力平均法独立校验）、solve_residuals、
+    connectivity 等诊断信息。
     """
     chi = np.asarray(chi, dtype=bool)
     if chi.ndim != 3 or chi.shape[0] < 2:
         raise ValueError("chi 必须是不小于 2x2x2 的三维数组。")
-    chi, removed_islands = largest_solid_component(chi)
+    chi, removed_islands, conn = largest_solid_component(
+        chi, mode=island_mode, periodic=island_periodic,
+        return_info=True)
     nx, ny, nz = chi.shape
 
     lam0, mu0 = lame_parameters(E_solid, nu_solid)
@@ -374,7 +579,7 @@ def homogenize_voxels(chi, E_solid=1.0, nu_solid=0.3, side_length=1.0,
     solid, edof_map, K, F, ndof = assemble(
         edof, chi, lam0, mu0, ke_lambda, ke_mu, fe_lambda, fe_mu
     )
-    X, iterations = solve_load_cases(K, F, rtol=rtol)
+    X, solve_info = solve_load_cases(K, F, rtol=rtol)
     corners = element_corner_positions(nx, ny, nz, side_length,
                                        side_length, side_length, subset=solid)
     lam_solid = np.full(solid.size, lam0)
@@ -383,14 +588,24 @@ def homogenize_voxels(chi, E_solid=1.0, nu_solid=0.3, side_length=1.0,
         edof_map, X, corners, lam_solid, mu_solid, ke_lambda, ke_mu,
         side_length ** 3,
     )
+    # 应力平均法独立校验（Hill 条件）：与能量法 CH 之差应仅为求解残差量级
+    CH_stress = stress_average_CH(edof_map, X, corners, lam_solid, mu_solid,
+                                  volume_fraction=solid.size / (nx * ny * nz))
+    scale = float(np.abs(CH).max())
+    stress_check = float(np.abs(CH - CH_stress).max()) / scale
     return {
         "CH": CH,
-        "iterations": iterations,
+        "CH_stress": CH_stress,
+        "stress_vs_energy_rel": stress_check,
+        "iterations": solve_info["iterations"],
+        "solve_residuals": solve_info["residuals"],
+        "solve_converged": solve_info["converged"],
         "n_dof": ndof,
         "nnz": int(K.nnz),
         "n_solid_voxels": int(solid.size),
         "density": float(chi.mean()),
         "removed_island_voxels": int(removed_islands),
+        "connectivity": conn,
     }
 
 
