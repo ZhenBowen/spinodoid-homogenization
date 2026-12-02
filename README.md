@@ -1,3 +1,7 @@
+# spinodoid-homogenization
+
+Batch generation and computational homogenization of spinodoid unit cells, building an effective stiffness database for surrogate modeling and multiscale topology optimization.
+
 # 工作区总览 —— 旋节线单胞可视化与均匀化
 
 按项目环节编号组织文件夹；`01~04` 为原有资料/代码（**只读，不修改**），`05` 以后为本次工作新增。每个环节的方案、代码、输出全部收在自己文件夹内，方案文档统一命名 `方案.md`。
