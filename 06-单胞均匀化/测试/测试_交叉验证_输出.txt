@@ -1,0 +1,39 @@
+[OK] 单板slab 12^3: FEM vs 解析（平面应力折减） (Fro 0.0000, 主分量 C66 0.00%)
+    [单板slab 12^3] spectral Ev=0.0001: Fro=0.0005 主分量=C12 0.04% 近零越限=0 (4 matvecs, FEM 0s/FFT 0s)
+    [单板slab 12^3] sine Ev=0.0001: Fro=0.0005 主分量=C12 0.04% 近零越限=0 (4 matvecs, FEM 0s/FFT 0s)
+    [单板slab 12^3] spectral vs sine: Fro=0.0000
+[OK] 单板slab 16^3: FEM vs 解析（平面应力折减） (Fro 0.0000, 主分量 C66 0.00%)
+    [单板slab 16^3] spectral Ev=0.0001: Fro=0.0005 主分量=C12 0.04% 近零越限=0 (4 matvecs, FEM 0s/FFT 0s)
+    [单板slab 16^3] sine Ev=0.0001: Fro=0.0005 主分量=C12 0.04% 近零越限=0 (4 matvecs, FEM 0s/FFT 0s)
+    [单板slab 16^3] spectral vs sine: Fro=0.0000
+[OK] 单板slab 24^3: FEM vs 解析（平面应力折减） (Fro 0.0000, 主分量 C66 0.00%)
+    [单板slab 24^3] spectral Ev=0.0001: Fro=0.0005 主分量=C12 0.04% 近零越限=0 (4 matvecs, FEM 2s/FFT 0s)
+    [单板slab 24^3] spectral Ev=1e-06: Fro=0.0000 主分量=C12 0.00% 近零越限=0 (4 matvecs, FEM 2s/FFT 0s)
+    [单板slab 24^3] sine Ev=0.0001: Fro=0.0005 主分量=C12 0.04% 近零越限=0 (4 matvecs, FEM 2s/FFT 0s)
+    [单板slab 24^3] sine Ev=1e-06: Fro=0.0000 主分量=C12 0.00% 近零越限=0 (4 matvecs, FEM 2s/FFT 0s)
+    [单板slab 24^3] spectral vs sine: Fro=0.0000
+[OK] 单板slab 32^3: FEM vs 解析（平面应力折减） (Fro 0.0000, 主分量 C66 0.00%)
+    [单板slab 32^3] spectral Ev=0.0001: Fro=0.0005 主分量=C12 0.04% 近零越限=0 (4 matvecs, FEM 9s/FFT 0s)
+    [单板slab 32^3] sine Ev=0.0001: Fro=0.0005 主分量=C12 0.04% 近零越限=0 (4 matvecs, FEM 9s/FFT 0s)
+    [单板slab 32^3] spectral vs sine: Fro=0.0000
+    [随机场0.45 12^3] spectral Ev=0.0001: Fro=0.6456 主分量=C33 67.21% 近零越限=0 (557 matvecs, FEM 1s/FFT 14s)
+    [随机场0.45 12^3] sine Ev=0.0001: Fro=0.9688 主分量=C66 99.13% 近零越限=0 (862 matvecs, FEM 1s/FFT 23s)
+    [记录] 随机场0.45 12^3 sine Ev=0.0001 GMRES 未达 rtol（病态小网格上 sine 算子的局限，如实记录，不放宽容差）
+    [随机场0.45 12^3] spectral vs sine: Fro=0.9155
+    [随机场0.45 16^3] spectral Ev=0.0001: Fro=0.8603 主分量=C44 87.25% 近零越限=0 (986 matvecs, FEM 2s/FFT 37s)
+    [随机场0.45 16^3] sine Ev=0.0001: Fro=0.9895 主分量=C11 99.32% 近零越限=0 (703 matvecs, FEM 2s/FFT 23s)
+    [记录] 随机场0.45 16^3 sine Ev=0.0001 GMRES 未达 rtol（病态小网格上 sine 算子的局限，如实记录，不放宽容差）
+    [随机场0.45 16^3] spectral vs sine: Fro=0.9262
+    [随机场0.45 24^3] spectral Ev=0.0001: Fro=0.9440 主分量=C11 94.96% 近零越限=0 (973 matvecs, FEM 7s/FFT 88s)
+    [随机场0.45 24^3] spectral Ev=1e-06: Fro=0.9985 主分量=C11 99.87% 近零越限=0 (6121 matvecs, FEM 7s/FFT 397s)
+    [记录] 随机场0.45 24^3 spectral Ev=1e-06 GMRES 未达 rtol（病态小网格上 sine 算子的局限，如实记录，不放宽容差）
+    [随机场0.45 24^3] sine Ev=0.0001: Fro=0.9909 主分量=C55 99.22% 近零越限=0 (731 matvecs, FEM 7s/FFT 45s)
+    [随机场0.45 24^3] sine Ev=1e-06: Fro=0.9999 主分量=C55 99.99% 近零越限=0 (4579 matvecs, FEM 7s/FFT 255s)
+    [记录] 随机场0.45 24^3 sine Ev=1e-06 GMRES 未达 rtol（病态小网格上 sine 算子的局限，如实记录，不放宽容差）
+    [随机场0.45 24^3] spectral vs sine: Fro=0.8394
+    [随机场0.45 32^3] spectral Ev=0.0001: Fro=0.9746 主分量=C11 97.63% 近零越限=0 (704 matvecs, FEM 15s/FFT 123s)
+    [随机场0.45 32^3] sine Ev=0.0001: Fro=0.9919 主分量=C33 99.24% 近零越限=0 (751 matvecs, FEM 15s/FFT 144s)
+    [随机场0.45 32^3] spectral vs sine: Fro=0.6822
+
+交叉验证测试：4/4 项通过
+指标明细已写出：D:\Academic_Workspace\01-Projects\03-竞赛与大创\轻质高刚度-翟怡静\01-旋节线单胞可视化\06-单胞均匀化\测试\测试_交叉验证结果.csv

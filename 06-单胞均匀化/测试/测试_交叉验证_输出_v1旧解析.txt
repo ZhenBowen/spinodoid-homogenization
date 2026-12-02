@@ -1,0 +1,29 @@
+[!!] 单板slab 12^3: FEM vs 解析并联分量 (Fro 0.2347, 主分量 C12 42.86%)
+    [单板slab 12^3] spectral Ev=0.0001: Fro=0.0005 主分量=C12 0.04% 近零越限=0 (4 matvecs, FEM 0s/FFT 0s)
+    [单板slab 12^3] sine Ev=0.0001: Fro=0.0005 主分量=C12 0.04% 近零越限=0 (4 matvecs, FEM 0s/FFT 0s)
+    [单板slab 12^3] spectral vs sine: Fro=0.0000
+[!!] 单板slab 16^3: FEM vs 解析并联分量 (Fro 0.2347, 主分量 C12 42.86%)
+    [单板slab 16^3] spectral Ev=0.0001: Fro=0.0005 主分量=C12 0.04% 近零越限=0 (4 matvecs, FEM 0s/FFT 0s)
+    [单板slab 16^3] sine Ev=0.0001: Fro=0.0005 主分量=C12 0.04% 近零越限=0 (4 matvecs, FEM 0s/FFT 0s)
+    [单板slab 16^3] spectral vs sine: Fro=0.0000
+[!!] 单板slab 24^3: FEM vs 解析并联分量 (Fro 0.2347, 主分量 C12 42.86%)
+    [单板slab 24^3] spectral Ev=0.0001: Fro=0.0005 主分量=C12 0.04% 近零越限=0 (4 matvecs, FEM 2s/FFT 0s)
+    [单板slab 24^3] spectral Ev=1e-06: Fro=0.0000 主分量=C12 0.00% 近零越限=0 (4 matvecs, FEM 2s/FFT 0s)
+    [单板slab 24^3] sine Ev=0.0001: Fro=0.0005 主分量=C12 0.04% 近零越限=0 (4 matvecs, FEM 2s/FFT 0s)
+    [单板slab 24^3] sine Ev=1e-06: Fro=0.0000 主分量=C12 0.00% 近零越限=0 (4 matvecs, FEM 2s/FFT 0s)
+    [单板slab 24^3] spectral vs sine: Fro=0.0000
+[!!] 单板slab 32^3: FEM vs 解析并联分量 (Fro 0.2347, 主分量 C12 42.86%)
+    [单板slab 32^3] spectral Ev=0.0001: Fro=0.0005 主分量=C12 0.04% 近零越限=0 (4 matvecs, FEM 8s/FFT 0s)
+    [单板slab 32^3] sine Ev=0.0001: Fro=0.0005 主分量=C12 0.04% 近零越限=0 (4 matvecs, FEM 8s/FFT 0s)
+    [单板slab 32^3] spectral vs sine: Fro=0.0000
+    [随机场0.45 12^3] spectral Ev=0.0001: Fro=0.6456 主分量=C33 67.21% 近零越限=0 (557 matvecs, FEM 1s/FFT 13s)
+    [随机场0.45 12^3] sine Ev=0.0001: Fro=0.9688 主分量=C66 99.13% 近零越限=0 (862 matvecs, FEM 1s/FFT 20s)
+[!!] 随机场0.45 12^3 sine Ev=0.0001 收敛 
+    [随机场0.45 12^3] spectral vs sine: Fro=0.9155
+    [随机场0.45 16^3] spectral Ev=0.0001: Fro=0.8603 主分量=C44 87.25% 近零越限=0 (986 matvecs, FEM 2s/FFT 30s)
+    [随机场0.45 16^3] sine Ev=0.0001: Fro=0.9895 主分量=C11 99.32% 近零越限=0 (703 matvecs, FEM 2s/FFT 20s)
+[!!] 随机场0.45 16^3 sine Ev=0.0001 收敛 
+    [随机场0.45 16^3] spectral vs sine: Fro=0.9262
+    [随机场0.45 24^3] spectral Ev=0.0001: Fro=0.9440 主分量=C11 94.96% 近零越限=0 (973 matvecs, FEM 6s/FFT 59s)
+    [随机场0.45 24^3] spectral Ev=1e-06: Fro=0.9985 主分量=C11 99.87% 近零越限=0 (6121 matvecs, FEM 6s/FFT 367s)
+[!!] 随机场0.45 24^3 spectral Ev=1e-06 收敛 

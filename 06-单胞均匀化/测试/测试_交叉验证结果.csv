@@ -1,0 +1,33 @@
+﻿对象,Frobenius,e_max,主分量最差,近零越限项,特征值偏差,PASS
+单板slab 12^3 FEM vs 解析,0.0000,0.0000,C66 0.00%,0,0.0000,True
+"单板slab 12^3 FEM vs FFT(spectral,Ev=0.0001)",0.0005,0.0003,C12 0.04%,0,0.0004,True
+"单板slab 12^3 FEM vs FFT(sine,Ev=0.0001)",0.0005,0.0003,C12 0.04%,0,0.0004,True
+单板slab 12^3 FFT spectral vs sine,0.0000,0.0000,C12 0.00%,0,0.0000,True
+单板slab 16^3 FEM vs 解析,0.0000,0.0000,C66 0.00%,0,0.0000,True
+"单板slab 16^3 FEM vs FFT(spectral,Ev=0.0001)",0.0005,0.0003,C12 0.04%,0,0.0004,True
+"单板slab 16^3 FEM vs FFT(sine,Ev=0.0001)",0.0005,0.0003,C12 0.04%,0,0.0004,True
+单板slab 16^3 FFT spectral vs sine,0.0000,0.0000,C11 0.00%,0,0.0000,True
+单板slab 24^3 FEM vs 解析,0.0000,0.0000,C66 0.00%,0,0.0000,True
+"单板slab 24^3 FEM vs FFT(spectral,Ev=0.0001)",0.0005,0.0003,C12 0.04%,0,0.0004,True
+"单板slab 24^3 FEM vs FFT(spectral,Ev=1e-06)",0.0000,0.0000,C12 0.00%,0,0.0000,True
+"单板slab 24^3 FEM vs FFT(sine,Ev=0.0001)",0.0005,0.0003,C12 0.04%,0,0.0004,True
+"单板slab 24^3 FEM vs FFT(sine,Ev=1e-06)",0.0000,0.0000,C12 0.00%,0,0.0000,True
+单板slab 24^3 FFT spectral vs sine,0.0000,0.0000,C11 0.00%,0,0.0000,True
+单板slab 32^3 FEM vs 解析,0.0000,0.0000,C66 0.00%,0,0.0000,True
+"单板slab 32^3 FEM vs FFT(spectral,Ev=0.0001)",0.0005,0.0003,C12 0.04%,0,0.0004,True
+"单板slab 32^3 FEM vs FFT(sine,Ev=0.0001)",0.0005,0.0003,C12 0.04%,0,0.0004,True
+单板slab 32^3 FFT spectral vs sine,0.0000,0.0000, 0.00%,0,0.0000,True
+"随机场0.45 12^3 FEM vs FFT(spectral,Ev=0.0001)",0.6456,0.1682,C33 67.21%,0,0.6383,False
+"随机场0.45 12^3 FEM vs FFT(sine,Ev=0.0001)",0.9688,0.2409,C66 99.13%,0,0.9620,False
+随机场0.45 12^3 FFT spectral vs sine,0.9155,0.0762,C66 97.78%,0,0.8950,False
+"随机场0.45 16^3 FEM vs FFT(spectral,Ev=0.0001)",0.8603,0.2026,C44 87.25%,0,0.8523,False
+"随机场0.45 16^3 FEM vs FFT(sine,Ev=0.0001)",0.9895,0.2337,C11 99.32%,0,0.9867,False
+随机场0.45 16^3 FFT spectral vs sine,0.9262,0.0311,C12 94.80%,1,0.9099,False
+"随机场0.45 24^3 FEM vs FFT(spectral,Ev=0.0001)",0.9440,0.2396,C11 94.96%,0,0.9421,False
+"随机场0.45 24^3 FEM vs FFT(spectral,Ev=1e-06)",0.9985,0.2533,C11 99.87%,0,0.9984,False
+"随机场0.45 24^3 FEM vs FFT(sine,Ev=0.0001)",0.9909,0.2516,C55 99.22%,0,0.9905,False
+"随机场0.45 24^3 FEM vs FFT(sine,Ev=1e-06)",0.9999,0.2537,C55 99.99%,0,0.9999,False
+随机场0.45 24^3 FFT spectral vs sine,0.8394,0.0122,C22 85.33%,6,0.8354,False
+"随机场0.45 32^3 FEM vs FFT(spectral,Ev=0.0001)",0.9746,0.2450,C11 97.63%,0,0.9737,False
+"随机场0.45 32^3 FEM vs FFT(sine,Ev=0.0001)",0.9919,0.2494,C33 99.24%,0,0.9917,False
+随机场0.45 32^3 FFT spectral vs sine,0.6822,0.0043, 0.00%,9,0.6835,False
